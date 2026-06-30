@@ -1,0 +1,5 @@
+# Kopiere diese Datei nach application.properties und trage echte Werte ein.
+wiki.url=https://ru.wikipedia.org
+wiki.username=YOUR_USERNAME
+wiki.password=YOUR_PASSWORD
+wiki.targetPage=u:BotDR/CU stats2

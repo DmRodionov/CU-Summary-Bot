@@ -1,0 +1,168 @@
+name: Build Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Welche Versionsstelle erhöhen?"
+        required: true
+        default: "patch"
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: windows-2022
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Calculate next version
+        id: version
+        shell: pwsh
+        run: |
+          git fetch --tags --force
+
+          $latest = git tag --list "v[0-9]*.[0-9]*.[0-9]*" --sort=-v:refname | Select-Object -First 1
+
+          if (-not $latest) {
+            $latest = "v0.0.0"
+          }
+
+          $parts = $latest.TrimStart("v").Split(".")
+          [int]$major = $parts[0]
+          [int]$minor = $parts[1]
+          [int]$patch = $parts[2]
+
+          switch ("${{ github.event.inputs.bump }}") {
+            "major" {
+              $major++
+              $minor = 0
+              $patch = 0
+            }
+            "minor" {
+              $minor++
+              $patch = 0
+            }
+            "patch" {
+              $patch++
+            }
+          }
+
+          $version = "v$major.$minor.$patch"
+          $plainVersion = "$major.$minor.$patch"
+          $assemblyVersion = "$major.$minor.$patch.0"
+
+          Write-Host "Latest tag: $latest"
+          Write-Host "New version: $version"
+
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "plainVersion=$plainVersion" >> $env:GITHUB_OUTPUT
+          "assemblyVersion=$assemblyVersion" >> $env:GITHUB_OUTPUT
+
+      - name: Setup NuGet
+        uses: NuGet/setup-nuget@v2
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+        with:
+          msbuild-architecture: x64
+
+      - name: Update AssemblyInfo version
+        shell: pwsh
+        run: |
+          $assemblyVersion = "${{ steps.version.outputs.assemblyVersion }}"
+          $plainVersion = "${{ steps.version.outputs.plainVersion }}"
+
+          $files = Get-ChildItem -Recurse -Filter AssemblyInfo.cs
+
+          if (-not $files) {
+            Write-Host "No AssemblyInfo.cs found. Skipping AssemblyInfo update."
+            exit 0
+          }
+
+          foreach ($file in $files) {
+            Write-Host "Updating $($file.FullName)"
+
+            $content = Get-Content $file.FullName -Raw
+
+            $content = [regex]::Replace(
+              $content,
+              'AssemblyVersion\(".*?"\)',
+              "AssemblyVersion(`"$assemblyVersion`")"
+            )
+
+            $content = [regex]::Replace(
+              $content,
+              'AssemblyFileVersion\(".*?"\)',
+              "AssemblyFileVersion(`"$assemblyVersion`")"
+            )
+
+            if ($content -match 'AssemblyInformationalVersion\(".*?"\)') {
+              $content = [regex]::Replace(
+                $content,
+                'AssemblyInformationalVersion\(".*?"\)',
+                "AssemblyInformationalVersion(`"$plainVersion`")"
+              )
+            }
+            else {
+              $content += "`r`n[assembly: System.Reflection.AssemblyInformationalVersion(`"$plainVersion`")]`r`n"
+            }
+
+            Set-Content -Path $file.FullName -Value $content -Encoding UTF8
+          }
+
+      - name: Restore NuGet packages
+        run: nuget restore CU-Summary-Bot.sln
+
+      - name: Build Release
+        run: msbuild CU-Summary-Bot.sln /m /p:Configuration=Release /p:Platform="Any CPU"
+
+      - name: Create ZIP package
+        shell: pwsh
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+
+          New-Item -ItemType Directory -Force -Path artifacts | Out-Null
+
+          if (-not (Test-Path "bin\Release")) {
+            Write-Error "bin\Release was not found. Check the project output path."
+            exit 1
+          }
+
+          Compress-Archive `
+            -Path "bin\Release\*" `
+            -DestinationPath "artifacts\CU-Summary-Bot-$version.zip" `
+            -Force
+
+      - name: Create Git tag
+        shell: pwsh
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git tag -a $version -m "Release $version"
+          git push origin $version
+
+      - name: Create GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+
+          gh release create $version artifacts/*.zip `
+            --title "CU-Summary-Bot $version" `
+            --generate-notes `
+            --verify-tag

@@ -124,37 +124,56 @@ jobs:
           }
 
       - name: Build Release
-        run: >
-          msbuild .\CU-Summary-Bot.csproj
-          -m
-          -t:Build
-          -restore
-          -p:RestorePackagesConfig=true
-          -p:Configuration=Release
-          -p:Platform="Any CPU"
-          -p:Version=${{ steps.version.outputs.plainVersion }}
-          -p:FileVersion=${{ steps.version.outputs.assemblyVersion }}
-          -p:AssemblyVersion=${{ steps.version.outputs.assemblyVersion }}
-          -p:InformationalVersion=${{ steps.version.outputs.plainVersion }}
+        shell: pwsh
+        run: |
+          $publishDir = Join-Path $env:GITHUB_WORKSPACE "publish"
+
+          if (Test-Path $publishDir) {
+            Remove-Item $publishDir -Recurse -Force
+          }
+
+          New-Item -ItemType Directory -Force -Path $publishDir | Out-Null
+
+          msbuild .\CU-Summary-Bot.csproj `
+            -m `
+            -t:Rebuild `
+            -restore `
+            -p:RestorePackagesConfig=true `
+            -p:Configuration=Release `
+            -p:Platform="Any CPU" `
+            -p:OutDir="$publishDir\" `
+            -p:Version=${{ steps.version.outputs.plainVersion }} `
+            -p:FileVersion=${{ steps.version.outputs.assemblyVersion }} `
+            -p:AssemblyVersion=${{ steps.version.outputs.assemblyVersion }} `
+            -p:InformationalVersion=${{ steps.version.outputs.plainVersion }}
 
       - name: Create ZIP package
         shell: pwsh
         run: |
           $version = "${{ steps.version.outputs.version }}"
-          $outputPath = ".\bin\Release"
+          $publishDir = Join-Path $env:GITHUB_WORKSPACE "publish"
 
-          if (-not (Test-Path $outputPath)) {
-            Write-Error "Release output path not found: $outputPath"
+          if (-not (Test-Path $publishDir)) {
+            Write-Error "Publish directory not found: $publishDir"
+            exit 1
+          }
+
+          Write-Host "Publish directory content:"
+          Get-ChildItem -Path $publishDir -Recurse | Select-Object FullName, Length
+
+          $exe = Get-ChildItem -Path $publishDir -Recurse -Filter "CU-Summary-Bot.exe" | Select-Object -First 1
+
+          if (-not $exe) {
+            Write-Error "CU-Summary-Bot.exe was not found in publish directory."
             exit 1
           }
 
           New-Item -ItemType Directory -Force -Path artifacts | Out-Null
 
           Compress-Archive `
-            -Path "$outputPath\*" `
+            -Path "$publishDir\*" `
             -DestinationPath "artifacts\CU-Summary-Bot-$version.zip" `
             -Force
-
       - name: Create Git tag
         shell: pwsh
         run: |

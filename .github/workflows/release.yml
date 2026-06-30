@@ -22,7 +22,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
@@ -69,15 +69,17 @@ jobs:
           "plainVersion=$plainVersion" >> $env:GITHUB_OUTPUT
           "assemblyVersion=$assemblyVersion" >> $env:GITHUB_OUTPUT
 
-      - name: Setup NuGet
-        uses: NuGet/setup-nuget@v2
-
       - name: Setup MSBuild
-        uses: microsoft/setup-msbuild@v2
+        uses: microsoft/setup-msbuild@v3
         with:
           msbuild-architecture: x64
 
-      - name: Update AssemblyInfo version
+      - name: Show repository files
+        shell: pwsh
+        run: |
+          Get-ChildItem -Force
+
+      - name: Update AssemblyInfo version if present
         shell: pwsh
         run: |
           $assemblyVersion = "${{ steps.version.outputs.assemblyVersion }}"
@@ -86,7 +88,7 @@ jobs:
           $files = Get-ChildItem -Recurse -Filter AssemblyInfo.cs
 
           if (-not $files) {
-            Write-Host "No AssemblyInfo.cs found. Skipping AssemblyInfo update."
+            Write-Host "No AssemblyInfo.cs found. Version will be passed via MSBuild properties."
             exit 0
           }
 
@@ -121,26 +123,35 @@ jobs:
             Set-Content -Path $file.FullName -Value $content -Encoding UTF8
           }
 
-      - name: Restore NuGet packages
-        run: nuget restore CU-Summary-Bot.sln
-
       - name: Build Release
-        run: msbuild CU-Summary-Bot.sln /m /p:Configuration=Release /p:Platform="Any CPU"
+        run: >
+          msbuild .\CU-Summary-Bot.csproj
+          -m
+          -t:Build
+          -restore
+          -p:RestorePackagesConfig=true
+          -p:Configuration=Release
+          -p:Platform="Any CPU"
+          -p:Version=${{ steps.version.outputs.plainVersion }}
+          -p:FileVersion=${{ steps.version.outputs.assemblyVersion }}
+          -p:AssemblyVersion=${{ steps.version.outputs.assemblyVersion }}
+          -p:InformationalVersion=${{ steps.version.outputs.plainVersion }}
 
       - name: Create ZIP package
         shell: pwsh
         run: |
           $version = "${{ steps.version.outputs.version }}"
+          $outputPath = ".\bin\Release"
 
-          New-Item -ItemType Directory -Force -Path artifacts | Out-Null
-
-          if (-not (Test-Path "bin\Release")) {
-            Write-Error "bin\Release was not found. Check the project output path."
+          if (-not (Test-Path $outputPath)) {
+            Write-Error "Release output path not found: $outputPath"
             exit 1
           }
 
+          New-Item -ItemType Directory -Force -Path artifacts | Out-Null
+
           Compress-Archive `
-            -Path "bin\Release\*" `
+            -Path "$outputPath\*" `
             -DestinationPath "artifacts\CU-Summary-Bot-$version.zip" `
             -Force
 

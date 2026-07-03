@@ -41,6 +41,7 @@ class Program
         }
 
         for (int year = 2006; year <= now.Year; year++) {
+            Console.WriteLine(DateTime.Now);
             Console.WriteLine("Downloading year: " + year + " from " + now.Year);
             string cont = "", query = "/w/api.php?action=query&format=xml&list=checkuserlog&cullimit=max&culto=" + year + "-01-01T00:00:00&culfrom=" + (year + 1) + "-01-01T00:00:00";
             while (cont != null) {

@@ -5,7 +5,7 @@ using System.IO;
 using System.Xml;
 class Program
 {
-    static DateTime now = DateTime.Now;
+    static DateTime now = DateTime.Now; static int CUstart = 2006; static int OSstart = 2008;
     static void Main()
     {
         Console.WriteLine("=== CU Statistics Bot ===");
@@ -13,35 +13,87 @@ class Program
         var wikiUrl = GetRequiredProperty(properties, "wiki.url");
         var wikiUser = GetRequiredProperty(properties, "wiki.username");
         var wikiPassword = GetRequiredProperty(properties, "wiki.password");
-        var targetPage = GetRequiredProperty(properties, "wiki.targetPage");
-        var targetPageMonthly = GetRequiredProperty(properties, "wiki.targetPageMonthly");
-
         var site = new Site(wikiUrl, wikiUser, wikiPassword);
-        Console.WriteLine("\n--- Generating Yearly Statistics ---");
-        GenerateYearlyStats(site, targetPage);
-        Console.WriteLine("Yearly statistics completed and saved to " + targetPage);
-
-        Console.WriteLine("\n--- Generating 6-Month Statistics ---");
-        GenerateSixMonthStats(site, targetPageMonthly);
-        Console.WriteLine("6-month statistics saved to " + targetPageMonthly);
-        Console.WriteLine("\n=== All statistics generated successfully ===");
+        CUtotal(site); Console.WriteLine("CU total done");
+        CUlast(site); Console.WriteLine("CU last done");
+        OStotal(site); Console.WriteLine("OS total done");
+        OSlast(site); Console.WriteLine("OS last done");
     }
+    static void OStotal(Site site)
+    {
+        string result = "<center>\n{|class=standard\n!Ревизор";
+        for (int i = OSstart; i <= now.Year; i++)
+            result += "!!" + i.ToString().Substring(2);
+        var data = new Dictionary<string, Dictionary<int, int>>();
+        foreach (var os in "Александр Сигачёв|Kv75|Blacklake|Altes|DR|Vladimir Solovjev|Levg|Alexei Kopylov|Tatewaki|Q-bit array|Ле Лой".Split('|')) {
+            var yeardata = new Dictionary<int, int>();
+            for (int year = OSstart; year <= now.Year; year++)
+                yeardata.Add(year, 0);
+            data.Add(os, yeardata);
+        }
 
-    static void GenerateYearlyStats(Site site, string targetPage)
+        for (int year = OSstart; year <= now.Year; year++) {
+            Console.WriteLine("Downloading year: " + year + " from " + now.Year);
+            string cont = "", query = "/w/api.php?action=query&format=xml&list=logevents&leprop=user&letype=suppress&lestart=" + (year + 1) + "-01-01T00:00:00&leend=" + year + "-01-01T00:00:00&lelimit=max";
+            while (cont != null) {
+                string url = cont == "" ? query : query + "&lecontinue=" + Uri.EscapeDataString(cont); string apiout = site.GetWebPage(url); string nextCont = null;
+                using (var r = new XmlTextReader(new StringReader(apiout)))
+                    while (r.Read()) {
+                        if (r.NodeType == XmlNodeType.Element) {
+                            if (r.Name == "continue")
+                                nextCont = r.GetAttribute("lecontinue");
+                            else if (r.Name == "entry") { //если локальный, инкрементируем счётчик его действий
+                                string os = r.GetAttribute("user"); if (os != null && data.ContainsKey(os)) data[os][year]++;
+                            }
+                        }
+                    }
+                cont = nextCont;
+            }
+        }
+        foreach (var osdata in data) {
+            result += "\n|-\n|{{u|" + osdata.Key + "}}";
+            for (int year = OSstart; year <= now.Year; year++)
+                result += "||" + cell(osdata.Value[year]);
+        }
+        result += "\n|}</center>"; var page = new Page(site, "u:BotDR/OS stats2"); page.Save(result, "", true);
+    }
+    static void OSlast(Site site)
+    {
+        var stats = new Dictionary<string, int>();
+        using (var r = new XmlTextReader(new StringReader(site.GetWebPage("/w/api.php?action=query&format=xml&list=allusers&augroup=suppress&aulimit=max"))))
+            while (r.Read())
+                if (r.Name == "u")
+                    stats.Add(r.GetAttribute("name"), 0);
+        Console.WriteLine("Found " + stats.Count + " suppressors"); string cont = "";
+        var query = "/w/api.php?action=query&format=xml&list=logevents&leprop=user&letype=suppress&lestart=" + now.ToString("yyyy-MM") + "-01T00:00:00&leend=" + now.AddMonths(-6).ToString("yyyy-MM") + "-01T00:00:00&lelimit=max";
+        while (cont != null) {
+            string apiout = cont == "" ? site.GetWebPage(query) : site.GetWebPage(query + "&lecontinue=" + Uri.EscapeDataString(cont));
+            using (var r = new XmlTextReader(new StringReader(apiout))) {
+                r.Read(); r.Read(); r.Read(); cont = r.GetAttribute("lecontinue");
+                while (r.Read())
+                    if (r.Name == "item" && stats.ContainsKey(r.GetAttribute("user")))//если локальный, инкрементируем счётчик его действий
+                        stats[r.GetAttribute("user")]++;
+            }
+        }
+        string result = "{{/doc}}\n";
+        foreach (var s in stats)
+            result += s.Key + "=" + s.Value + "\n";
+        var page = new Page(site, "u:BotDR/OS stats"); page.Save(result, "", true);
+    }
+    static void CUtotal(Site site)
     {
         string result = "<center>\n{|class=standard\n!Чекъюзер";
-        for (int i = 2006; i <= now.Year; i++)
+        for (int i = CUstart; i <= now.Year; i++)
             result += "!!" + i.ToString().Substring(2);
         var data = new Dictionary<string, Dictionary<int, int>>();
         foreach (var cu in "Dmitry Gerasimov|DR|Drbug|CodeMonk|EvgenyGenkin|Putnik|Kv75|Ilya Voyager|Wind|Wulfson|OneLittleMouse|Q-bit array|Ле Лой".Split('|')) {
             var yeardata = new Dictionary<int, int>();
-            for (int year = 2006; year <= now.Year; year++)
+            for (int year = CUstart; year <= now.Year; year++)
                 yeardata.Add(year, 0);
             data.Add(cu, yeardata);
         }
 
-        for (int year = 2006; year <= now.Year; year++) {
-            Console.WriteLine(DateTime.Now);
+        for (int year = CUstart; year <= now.Year; year++) {
             Console.WriteLine("Downloading year: " + year + " from " + now.Year);
             string cont = "", query = "/w/api.php?action=query&format=xml&list=checkuserlog&cullimit=max&culto=" + year + "-01-01T00:00:00&culfrom=" + (year + 1) + "-01-01T00:00:00";
             while (cont != null) {
@@ -61,27 +113,20 @@ class Program
         }
         foreach (var cudata in data) {
             result += "\n|-\n|{{u|" + cudata.Key + "}}";
-            for (int year = 2006; year <= now.Year; year++)
+            for (int year = CUstart; year <= now.Year; year++)
                 result += "||" + cell(cudata.Value[year]);
         }
-        result += "\n|}</center>";
-        var page = new Page(site, targetPage);
-        page.Save(result, "", true);
+        result += "\n|}</center>"; var page = new Page(site, "u:BotDR/CU stats2"); page.Save(result, "", true);
     }
-
-    static void GenerateSixMonthStats(Site site, string targetPageMonthly)
+    static void CUlast(Site site)
     {
-        var stats = new Dictionary<string, int>();//таблица "ЧЮ -> число его действий за полгода"
+        var stats = new Dictionary<string, int>();
         using (var r = new XmlTextReader(new StringReader(site.GetWebPage("/w/api.php?action=query&format=xml&list=allusers&augroup=checkuser&aulimit=max"))))
             while (r.Read())
                 if (r.Name == "u")
                     stats.Add(r.GetAttribute("name"), 0);
         Console.WriteLine("Found " + stats.Count + " checkusers");
-
-        string nowmonth = now.Month.ToString().Length == 1 ? "0" + now.Month.ToString() : now.Month.ToString();
-        string oldmonth = now.AddMonths(-6).Month.ToString().Length == 1 ? "0" + now.AddMonths(-6).Month.ToString() : now.AddMonths(-6).Month.ToString();
-        string cont = "", query = "/w/api.php?action=query&format=xml&list=checkuserlog&cullimit=max&culto=" + now.AddMonths(-6).Year + "-" + oldmonth + "-01T00:00:00&culfrom=" +
-            now.Year + "-" + nowmonth + "-01T00:00:00";
+        string cont = "", query = "/w/api.php?action=query&format=xml&list=checkuserlog&cullimit=max&culto=" + now.AddMonths(-6).ToString("yyyy-MM") + "-01T00:00:00&culfrom=" + now.ToString("yyyy-MM") + "-01T00:00:00";
 
         while (cont != null) {
             string apiout = cont == "" ? site.GetWebPage(query) : site.GetWebPage(query + "&culcontinue=" + Uri.EscapeDataString(cont));
@@ -95,7 +140,7 @@ class Program
         string result = "{{/doc}}\n";
         foreach (var s in stats)
             result += s.Key + "=" + s.Value + "\n";
-        var page = new Page(site, targetPageMonthly); page.Save(result, "", true);
+        var page = new Page(site, "u:BotDR/CU stats"); page.Save(result, "", true);
     }
     static string cell(int number) { if (number == 0) return ""; else return number.ToString(); }
     static Dictionary<string, string> LoadProperties(string filePath)
@@ -119,7 +164,6 @@ class Program
         }
         return props;
     }
-
     static string GetRequiredProperty(Dictionary<string, string> properties, string key)
     {
         if (!properties.TryGetValue(key, out var value) || string.IsNullOrWhiteSpace(value))

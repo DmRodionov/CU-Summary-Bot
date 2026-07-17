@@ -46,7 +46,7 @@ class Program
                         if (r.NodeType == XmlNodeType.Element) {
                             if (r.Name == "continue")
                                 nextCont = r.GetAttribute("lecontinue");
-                            else if (r.Name == "entry") { //если локальный, инкрементируем счётчик его действий
+                            else if (r.Name == "item") {
                                 string os = r.GetAttribute("user"); if (os != null && data.ContainsKey(os)) data[os][year]++;
                             }
                         }
@@ -72,12 +72,18 @@ class Program
         var query = "/w/api.php?action=query&format=xml&list=logevents&leprop=user&letype=suppress&lestart=" + now.ToString("yyyy-MM") + "-01T00:00:00&leend=" + now.AddMonths(-6).ToString("yyyy-MM") + "-01T00:00:00&lelimit=max";
         while (cont != null) {
             string apiout = cont == "" ? site.GetWebPage(query) : site.GetWebPage(query + "&lecontinue=" + Uri.EscapeDataString(cont));
-            using (var r = new XmlTextReader(new StringReader(apiout))) {
-                r.Read(); r.Read(); r.Read(); cont = r.GetAttribute("lecontinue");
-                while (r.Read())
-                    if (r.Name == "item" && stats.ContainsKey(r.GetAttribute("user")))//если локальный, инкрементируем счётчик его действий
-                        stats[r.GetAttribute("user")]++;
-            }
+            string nextCont = null;
+            using (var r = new XmlTextReader(new StringReader(apiout)))
+                while (r.Read()) {
+                    if (r.NodeType == XmlNodeType.Element) {
+                        if (r.Name == "continue")
+                            nextCont = r.GetAttribute("lecontinue");
+                        else if (r.Name == "item") { //если локальный, инкрементируем счётчик его действий
+                                string os = r.GetAttribute("user"); if (os != null && stats.ContainsKey(os)) stats[os]++;
+                            }
+                    }
+                }
+            cont = nextCont;
         }
         string result = "{{/doc}}\n";
         foreach (var s in stats)

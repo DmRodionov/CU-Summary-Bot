@@ -4,3 +4,5 @@ wiki.username=YOUR_USERNAME
 wiki.password=YOUR_PASSWORD
 wiki.targetPage=u:BotDR/CU stats2
 wiki.targetPageMonthly=u:BotDR/CU stats
+wiki.targetPageOS=u:BotDR/OS stats2
+wiki.targetPageOSMonthly=u:BotDR/OS stats

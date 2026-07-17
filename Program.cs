@@ -13,13 +13,17 @@ class Program
         var wikiUrl = GetRequiredProperty(properties, "wiki.url");
         var wikiUser = GetRequiredProperty(properties, "wiki.username");
         var wikiPassword = GetRequiredProperty(properties, "wiki.password");
+        var targetPage = GetRequiredProperty(properties, "wiki.targetPage");
+        var targetPageMonthly = GetRequiredProperty(properties, "wiki.targetPageMonthly");
+        var targetPageOS = GetRequiredProperty(properties, "wiki.targetPageOS");
+        var targetPageOSMonthly = GetRequiredProperty(properties, "wiki.targetPageOSMonthly");
         var site = new Site(wikiUrl, wikiUser, wikiPassword);
-        CUtotal(site); Console.WriteLine("CU total done");
-        CUlast(site); Console.WriteLine("CU last done");
-        OStotal(site); Console.WriteLine("OS total done");
-        OSlast(site); Console.WriteLine("OS last done");
+        CUtotal(site, targetPage); Console.WriteLine("CU total done");
+        CUlast(site, targetPageMonthly); Console.WriteLine("CU last done");
+        OStotal(site, targetPageOS); Console.WriteLine("OS total done");
+        OSlast(site, targetPageOSMonthly); Console.WriteLine("OS last done");
     }
-    static void OStotal(Site site)
+    static void OStotal(Site site, string targetPageOS)
     {
         string result = "<center>\n{|class=standard\n!Ревизор";
         for (int i = OSstart; i <= now.Year; i++)
@@ -55,9 +59,9 @@ class Program
             for (int year = OSstart; year <= now.Year; year++)
                 result += "||" + cell(osdata.Value[year]);
         }
-        result += "\n|}</center>"; var page = new Page(site, "u:BotDR/OS stats2"); page.Save(result, "", true);
+        result += "\n|}</center>"; var page = new Page(site, targetPageOS); page.Save(result, "", true);
     }
-    static void OSlast(Site site)
+    static void OSlast(Site site, string targetPageOSMonthly)
     {
         var stats = new Dictionary<string, int>();
         using (var r = new XmlTextReader(new StringReader(site.GetWebPage("/w/api.php?action=query&format=xml&list=allusers&augroup=suppress&aulimit=max"))))
@@ -78,9 +82,9 @@ class Program
         string result = "{{/doc}}\n";
         foreach (var s in stats)
             result += s.Key + "=" + s.Value + "\n";
-        var page = new Page(site, "u:BotDR/OS stats"); page.Save(result, "", true);
+        var page = new Page(site, targetPageOSMonthly); page.Save(result, "", true);
     }
-    static void CUtotal(Site site)
+    static void CUtotal(Site site, string targetPage)
     {
         string result = "<center>\n{|class=standard\n!Чекъюзер";
         for (int i = CUstart; i <= now.Year; i++)
@@ -116,9 +120,9 @@ class Program
             for (int year = CUstart; year <= now.Year; year++)
                 result += "||" + cell(cudata.Value[year]);
         }
-        result += "\n|}</center>"; var page = new Page(site, "u:BotDR/CU stats2"); page.Save(result, "", true);
+        result += "\n|}</center>"; var page = new Page(site, targetPage); page.Save(result, "", true);
     }
-    static void CUlast(Site site)
+    static void CUlast(Site site, string targetPageMonthly)
     {
         var stats = new Dictionary<string, int>();
         using (var r = new XmlTextReader(new StringReader(site.GetWebPage("/w/api.php?action=query&format=xml&list=allusers&augroup=checkuser&aulimit=max"))))
@@ -140,7 +144,7 @@ class Program
         string result = "{{/doc}}\n";
         foreach (var s in stats)
             result += s.Key + "=" + s.Value + "\n";
-        var page = new Page(site, "u:BotDR/CU stats"); page.Save(result, "", true);
+        var page = new Page(site, targetPageMonthly); page.Save(result, "", true);
     }
     static string cell(int number) { if (number == 0) return ""; else return number.ToString(); }
     static Dictionary<string, string> LoadProperties(string filePath)

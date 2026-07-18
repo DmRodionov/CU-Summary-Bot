@@ -2,7 +2,7 @@
 wiki.url=https://ru.wikipedia.org
 wiki.username=YOUR_USERNAME
 wiki.password=YOUR_PASSWORD
-wiki.targetPage=u:BotDR/CU stats2
+wiki.targetPage=ВП:Проверка участников/Активность/Статистика
 wiki.targetPageMonthly=u:BotDR/CU stats
-wiki.targetPageOS=u:BotDR/OS stats2
+wiki.targetPageOS=ВП:Ревизоры/Статистика
 wiki.targetPageOSMonthly=u:BotDR/OS stats

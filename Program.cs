@@ -29,13 +29,12 @@ class Program
         for (int i = OSstart; i <= now.Year; i++)
             result += "!!" + i.ToString().Substring(2);
         var data = new Dictionary<string, Dictionary<int, int>>();
-        foreach (var os in "Александр Сигачёв|Kv75|Blacklake|Altes|DR|Vladimir Solovjev|Levg|Alexei Kopylov|Tatewaki|Q-bit array|Ле Лой".Split('|')) {
+        foreach (var os in "Александр Сигачёв|Kv75|Blacklake|Levg|Vladimir Solovjev|Altes|DR|Alexei Kopylov|Tatewaki|Q-bit array|Ле Лой".Split('|')) {
             var yeardata = new Dictionary<int, int>();
             for (int year = OSstart; year <= now.Year; year++)
                 yeardata.Add(year, 0);
             data.Add(os, yeardata);
         }
-
         for (int year = OSstart; year <= now.Year; year++) {
             Console.WriteLine("Downloading year: " + year + " from " + now.Year);
             string cont = "", query = "/w/api.php?action=query&format=xml&list=logevents&leprop=user&letype=suppress&lestart=" + (year + 1) + "-01-01T00:00:00&leend=" + year + "-01-01T00:00:00&lelimit=max";
@@ -96,7 +95,7 @@ class Program
         for (int i = CUstart; i <= now.Year; i++)
             result += "!!" + i.ToString().Substring(2);
         var data = new Dictionary<string, Dictionary<int, int>>();
-        foreach (var cu in "Dmitry Gerasimov|DR|Drbug|CodeMonk|EvgenyGenkin|Putnik|Kv75|Ilya Voyager|Wind|Wulfson|OneLittleMouse|Q-bit array|Ле Лой".Split('|')) {
+        foreach (var cu in "CodeMonk|Wulfson|Dmitry Gerasimov|Drbug|Wind|EvgenyGenkin|Kv75|DR|Putnik|Ilya Voyager|OneLittleMouse|Q-bit array|Ле Лой".Split('|')) {
             var yeardata = new Dictionary<int, int>();
             for (int year = CUstart; year <= now.Year; year++)
                 yeardata.Add(year, 0);
@@ -163,7 +162,7 @@ class Program
             var line = rawLine.Trim();
             if (line.Length == 0 || line.StartsWith("#"))
                 continue;
-
+            
             var separatorIndex = line.IndexOf('=');
             if (separatorIndex <= 0)
                 continue;

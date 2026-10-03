@@ -18,34 +18,37 @@ class Program
         var targetPageOS = GetRequiredProperty(properties, "wiki.targetPageOS");
         var targetPageOSMonthly = GetRequiredProperty(properties, "wiki.targetPageOSMonthly");
         var site = new Site(wikiUrl, wikiUser, wikiPassword);
-        CUtotal(site, targetPage); Console.WriteLine("CU total done");
-        CUlast(site, targetPageMonthly); Console.WriteLine("CU last done");
-        OStotal(site, targetPageOS); Console.WriteLine("OS total done");
-        OSlast(site, targetPageOSMonthly); Console.WriteLine("OS last done");
+        CUyearly(site, targetPage); CUlast(site, targetPageMonthly); CUtotal(site); OSyearly(site, targetPageOS);  OSlast(site, targetPageOSMonthly); OStotal(site);
     }
-    static void OStotal(Site site, string targetPageOS)
+    static void OSyearly(Site site, string targetPageOS)
     {
         string result = "<center>\n{|class=standard\n!Ревизор";
         for (int i = OSstart; i <= now.Year; i++)
             result += "!!" + i.ToString().Substring(2);
         var data = new Dictionary<string, Dictionary<int, int>>();
-        foreach (var os in "Александр Сигачёв|Kv75|Blacklake|Levg|Vladimir Solovjev|Altes|DR|Alexei Kopylov|Tatewaki|Q-bit array|Ле Лой".Split('|')) {
+        foreach (var os in "Александр Сигачёв|Kv75|Blacklake|Levg|Vladimir Solovjev|Altes|DR|Alexei Kopylov|Tatewaki|Q-bit array|Ле Лой".Split('|'))
+        {
             var yeardata = new Dictionary<int, int>();
             for (int year = OSstart; year <= now.Year; year++)
                 yeardata.Add(year, 0);
             data.Add(os, yeardata);
         }
-        for (int year = OSstart; year <= now.Year; year++) {
+        for (int year = OSstart; year <= now.Year; year++)
+        {
             Console.WriteLine("Downloading year: " + year + " from " + now.Year);
             string cont = "", query = "/w/api.php?action=query&format=xml&list=logevents&leprop=user&letype=suppress&lestart=" + (year + 1) + "-01-01T00:00:00&leend=" + year + "-01-01T00:00:00&lelimit=max";
-            while (cont != null) {
+            while (cont != null)
+            {
                 string url = cont == "" ? query : query + "&lecontinue=" + Uri.EscapeDataString(cont); string apiout = site.GetWebPage(url); string nextCont = null;
                 using (var r = new XmlTextReader(new StringReader(apiout)))
-                    while (r.Read()) {
-                        if (r.NodeType == XmlNodeType.Element) {
+                    while (r.Read())
+                    {
+                        if (r.NodeType == XmlNodeType.Element)
+                        {
                             if (r.Name == "continue")
                                 nextCont = r.GetAttribute("lecontinue");
-                            else if (r.Name == "item") {
+                            else if (r.Name == "item")
+                            {
                                 string os = r.GetAttribute("user"); if (os != null && data.ContainsKey(os)) data[os][year]++;
                             }
                         }
@@ -53,7 +56,8 @@ class Program
                 cont = nextCont;
             }
         }
-        foreach (var osdata in data) {
+        foreach (var osdata in data)
+        {
             result += "\n|-\n|{{u|" + osdata.Key + "}}";
             for (int year = OSstart; year <= now.Year; year++)
                 result += "||" + cell(osdata.Value[year]);
@@ -67,8 +71,7 @@ class Program
             while (r.Read())
                 if (r.Name == "u")
                     stats.Add(r.GetAttribute("name"), 0);
-        Console.WriteLine("Found " + stats.Count + " suppressors"); string cont = "";
-        var query = "/w/api.php?action=query&format=xml&list=logevents&leprop=user&letype=suppress&lestart=" + now.ToString("yyyy-MM") + "-01T00:00:00&leend=" + now.AddMonths(-6).ToString("yyyy-MM") + "-01T00:00:00&lelimit=max";
+        string cont = ""; var query = "/w/api.php?action=query&format=xml&list=logevents&leprop=user&letype=suppress&lestart=" + now.ToString("yyyy-MM") + "-01T00:00:00&leend=" + now.AddMonths(-6).ToString("yyyy-MM") + "-01T00:00:00&lelimit=max";
         while (cont != null) {
             string apiout = cont == "" ? site.GetWebPage(query) : site.GetWebPage(query + "&lecontinue=" + Uri.EscapeDataString(cont));
             string nextCont = null;
@@ -78,8 +81,8 @@ class Program
                         if (r.Name == "continue")
                             nextCont = r.GetAttribute("lecontinue");
                         else if (r.Name == "item") { //если локальный, инкрементируем счётчик его действий
-                                string os = r.GetAttribute("user"); if (os != null && stats.ContainsKey(os)) stats[os]++;
-                            }
+                            string os = r.GetAttribute("user"); if (os != null && stats.ContainsKey(os)) stats[os]++;
+                        }
                     }
                 }
             cont = nextCont;
@@ -89,7 +92,33 @@ class Program
             result += s.Key + "=" + s.Value + "\n";
         var page = new Page(site, targetPageOSMonthly); page.Save(result, "", true);
     }
-    static void CUtotal(Site site, string targetPage)
+    static void OStotal(Site site)
+    {
+        var stats = new Dictionary<string, int>();
+        foreach (var os in "Александр Сигачёв|Kv75|Blacklake|Levg|Vladimir Solovjev|Altes|DR|Alexei Kopylov|Tatewaki|Q-bit array|Ле Лой".Split('|'))
+            stats.Add(os, 0);
+        string cont = ""; var query = "/w/api.php?action=query&format=xml&list=logevents&leprop=user&letype=suppress&lelimit=max";
+        while (cont != null) {
+            string apiout = cont == "" ? site.GetWebPage(query) : site.GetWebPage(query + "&lecontinue=" + Uri.EscapeDataString(cont));
+            string nextCont = null;
+            using (var r = new XmlTextReader(new StringReader(apiout)))
+                while (r.Read()) {
+                    if (r.NodeType == XmlNodeType.Element) {
+                        if (r.Name == "continue")
+                            nextCont = r.GetAttribute("lecontinue");
+                        else if (r.Name == "item") { //если локальный, инкрементируем счётчик его действий
+                            string os = r.GetAttribute("user"); if (os != null && stats.ContainsKey(os)) stats[os]++;
+                        }
+                    }
+                }
+            cont = nextCont;
+        }
+        string result = "{{/doc}}\n";
+        foreach (var s in stats)
+            result += s.Key + "=" + s.Value + "\n";
+        var page = new Page(site, "u:BotDR/OS total"); page.Save(result, "", true);
+    }
+    static void CUyearly(Site site, string targetPage)
     {
         string result = "<center>\n{|class=standard\n!Чекъюзер";
         for (int i = CUstart; i <= now.Year; i++)
@@ -151,6 +180,27 @@ class Program
             result += s.Key + "=" + s.Value + "\n";
         var page = new Page(site, targetPageMonthly); page.Save(result, "", true);
     }
+    static void CUtotal(Site site)
+    {
+        var stats = new Dictionary<string, int>();
+        foreach (var cu in "CodeMonk|Wulfson|Dmitry Gerasimov|Drbug|Wind|EvgenyGenkin|Kv75|DR|Putnik|Ilya Voyager|OneLittleMouse|Q-bit array|Ле Лой".Split('|'))
+            using (var r = new XmlTextReader(new StringReader(site.GetWebPage("/w/api.php?action=query&format=xml&list=allusers&augroup=checkuser&aulimit=max"))))
+                stats.Add(cu, 0);
+        string cont = "", query = "/w/api.php?action=query&format=xml&list=checkuserlog&cullimit=max";
+        while (cont != null) {
+            string apiout = cont == "" ? site.GetWebPage(query) : site.GetWebPage(query + "&culcontinue=" + Uri.EscapeDataString(cont));
+            using (var r = new XmlTextReader(new StringReader(apiout))) {
+                r.Read(); r.Read(); r.Read(); cont = r.GetAttribute("culcontinue");
+                while (r.Read())
+                    if (r.Name == "entry" && stats.ContainsKey(r.GetAttribute("checkuser")))//если ЧЮ - локальный, инкрементируем счётчик его действий
+                        stats[r.GetAttribute("checkuser")]++;
+            }
+        }
+        string result = "{{/doc}}\n";
+        foreach (var s in stats)
+            result += s.Key + "=" + s.Value + "\n";
+        var page = new Page(site, "u:BotDR/CU total"); page.Save(result, "", true);
+    }
     static string cell(int number) { if (number == 0) return ""; else return number.ToString(); }
     static Dictionary<string, string> LoadProperties(string filePath)
     {
@@ -158,11 +208,12 @@ class Program
             throw new FileNotFoundException("Configuration file not found: " + filePath);
 
         var props = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var rawLine in File.ReadAllLines(filePath)) {
+        foreach (var rawLine in File.ReadAllLines(filePath))
+        {
             var line = rawLine.Trim();
             if (line.Length == 0 || line.StartsWith("#"))
                 continue;
-            
+
             var separatorIndex = line.IndexOf('=');
             if (separatorIndex <= 0)
                 continue;

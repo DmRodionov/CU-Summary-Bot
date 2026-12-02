@@ -5,7 +5,9 @@ using System.IO;
 using System.Xml;
 class Program
 {
-    static DateTime now = DateTime.Now; static int CUstart = 2006; static int OSstart = 2008;
+    static DateTime now = DateTime.Now; static int CUstart = 2006, OSstart = 2008;
+    static string culist = "CodeMonk|Wulfson|Dmitry Gerasimov|Drbug|Wind|EvgenyGenkin|Kv75|DR|Putnik|Ilya Voyager|OneLittleMouse|Q-bit array|Ле Лой|Carn";
+    static string oslist = "Александр Сигачёв|Kv75|Blacklake|Levg|Vladimir Solovjev|Altes|DR|Alexei Kopylov|Tatewaki|Q-bit array|Ле Лой";
     static void Main()
     {
         Console.WriteLine("=== CU Statistics Bot ===");
@@ -26,38 +28,33 @@ class Program
         for (int i = OSstart; i <= now.Year; i++)
             result += "!!" + i.ToString().Substring(2);
         var data = new Dictionary<string, Dictionary<int, int>>();
-        foreach (var os in "Александр Сигачёв|Kv75|Blacklake|Levg|Vladimir Solovjev|Altes|DR|Alexei Kopylov|Tatewaki|Q-bit array|Ле Лой".Split('|'))
-        {
+        foreach (var os in oslist.Split('|')) {
             var yeardata = new Dictionary<int, int>();
             for (int year = OSstart; year <= now.Year; year++)
                 yeardata.Add(year, 0);
             data.Add(os, yeardata);
         }
-        for (int year = OSstart; year <= now.Year; year++)
-        {
+        for (int year = OSstart; year <= now.Year; year++) {
             Console.WriteLine("Downloading year: " + year + " from " + now.Year);
             string cont = "", query = "/w/api.php?action=query&format=xml&list=logevents&leprop=user&letype=suppress&lestart=" + (year + 1) + "-01-01T00:00:00&leend=" + year + "-01-01T00:00:00&lelimit=max";
-            while (cont != null)
-            {
+            while (cont != null) {
                 string url = cont == "" ? query : query + "&lecontinue=" + Uri.EscapeDataString(cont); string apiout = site.GetWebPage(url); string nextCont = null;
                 using (var r = new XmlTextReader(new StringReader(apiout)))
-                    while (r.Read())
-                    {
-                        if (r.NodeType == XmlNodeType.Element)
-                        {
+                    while (r.Read()) {
+                        if (r.NodeType == XmlNodeType.Element) {
                             if (r.Name == "continue")
                                 nextCont = r.GetAttribute("lecontinue");
-                            else if (r.Name == "item")
-                            {
-                                string os = r.GetAttribute("user"); if (os != null && data.ContainsKey(os)) data[os][year]++;
+                            else if (r.Name == "item") {
+                                string os = r.GetAttribute("user");
+                                if (os != null && data.ContainsKey(os))
+                                    data[os][year]++;
                             }
                         }
                     }
                 cont = nextCont;
             }
         }
-        foreach (var osdata in data)
-        {
+        foreach (var osdata in data) {
             result += "\n|-\n|{{u|" + osdata.Key + "}}";
             for (int year = OSstart; year <= now.Year; year++)
                 result += "||" + cell(osdata.Value[year]);
@@ -95,7 +92,7 @@ class Program
     static void OStotal(Site site)
     {
         var stats = new Dictionary<string, int>();
-        foreach (var os in "Александр Сигачёв|Kv75|Blacklake|Levg|Vladimir Solovjev|Altes|DR|Alexei Kopylov|Tatewaki|Q-bit array|Ле Лой".Split('|'))
+        foreach (var os in oslist.Split('|'))
             stats.Add(os, 0);
         string cont = ""; var query = "/w/api.php?action=query&format=xml&list=logevents&leprop=user&letype=suppress&lelimit=max";
         while (cont != null) {
@@ -124,7 +121,7 @@ class Program
         for (int i = CUstart; i <= now.Year; i++)
             result += "!!" + i.ToString().Substring(2);
         var data = new Dictionary<string, Dictionary<int, int>>();
-        foreach (var cu in "CodeMonk|Wulfson|Dmitry Gerasimov|Drbug|Wind|EvgenyGenkin|Kv75|DR|Putnik|Ilya Voyager|OneLittleMouse|Q-bit array|Ле Лой".Split('|')) {
+        foreach (var cu in culist.Split('|')) {
             var yeardata = new Dictionary<int, int>();
             for (int year = CUstart; year <= now.Year; year++)
                 yeardata.Add(year, 0);
@@ -183,7 +180,7 @@ class Program
     static void CUtotal(Site site)
     {
         var stats = new Dictionary<string, int>();
-        foreach (var cu in "CodeMonk|Wulfson|Dmitry Gerasimov|Drbug|Wind|EvgenyGenkin|Kv75|DR|Putnik|Ilya Voyager|OneLittleMouse|Q-bit array|Ле Лой".Split('|'))
+        foreach (var cu in culist.Split('|'))
             using (var r = new XmlTextReader(new StringReader(site.GetWebPage("/w/api.php?action=query&format=xml&list=allusers&augroup=checkuser&aulimit=max"))))
                 stats.Add(cu, 0);
         string cont = "", query = "/w/api.php?action=query&format=xml&list=checkuserlog&cullimit=max";

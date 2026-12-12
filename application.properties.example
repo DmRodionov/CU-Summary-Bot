@@ -4,7 +4,8 @@ wiki.url=ru.wikipedia.org
 # Bot password from Special:BotPasswords: UserName@BotName
 wiki.username=YOUR_USERNAME
 wiki.password=YOUR_PASSWORD
-# Required by the Wikimedia User-Agent policy: tool name/version plus contact (user page or e-mail).
-wiki.useragent=CU-Summary-Bot/0.2 (https://ru.wikipedia.org/wiki/User:YOUR_USERNAME)
+# Contact for the User-Agent (user page or e-mail), required by the Wikimedia User-Agent policy.
+# The bot sends: CU-Summary-Bot/<version> (<wiki.contact>)
+wiki.contact=https://ru.wikipedia.org/wiki/User:YOUR_USERNAME
 wiki.targetPageCU=ВП:Проверка участников/Активность/Статистика
 wiki.targetPageOS=ВП:Ревизоры/Статистика

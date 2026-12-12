@@ -42,13 +42,13 @@
 wiki.url=ru.wikipedia.org
 wiki.username=ИмяУчастника@ИмяБота
 wiki.password=пароль-бота
-wiki.useragent=CU-Summary-Bot/0.2 (https://ru.wikipedia.org/wiki/User:ИмяУчастника)
+wiki.contact=https://ru.wikipedia.org/wiki/User:ИмяУчастника
 wiki.targetPageCU=ВП:Проверка участников/Активность/Статистика
 wiki.targetPageOS=ВП:Ревизоры/Статистика
 ```
 
 - `wiki.url` — имя хоста вики; префикс `https://` необязателен.
-- `wiki.useragent` — заголовок User-Agent. По [правилам Викимедиа](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy) он должен содержать название инструмента и контакт (страницу участника или e-mail).
+- `wiki.contact` — контакт (страница участника или e-mail) для заголовка User-Agent. Бот отправляет `CU-Summary-Bot/<версия> (<wiki.contact>)`, как требуют [правила Викимедиа](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy). Версия берётся из сборки: в релизах это номер релиза, при локальной сборке — `0.0.0-dev`.
 
 Все параметры обязательны: если какой-то отсутствует, бот завершится с ошибкой `Missing Configuration: <ключ>`.
 
@@ -110,13 +110,13 @@ If the login fails or saving a page returns an error, the bot stops with an exce
 wiki.url=ru.wikipedia.org
 wiki.username=UserName@BotName
 wiki.password=bot-password
-wiki.useragent=CU-Summary-Bot/0.2 (https://ru.wikipedia.org/wiki/User:UserName)
+wiki.contact=https://ru.wikipedia.org/wiki/User:UserName
 wiki.targetPageCU=ВП:Проверка участников/Активность/Статистика
 wiki.targetPageOS=ВП:Ревизоры/Статистика
 ```
 
 - `wiki.url`: host name of the wiki; the `https://` prefix is optional.
-- `wiki.useragent`: the User-Agent header. The [Wikimedia User-Agent policy](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy) requires a tool name and contact information (user page or e-mail).
+- `wiki.contact`: contact information (user page or e-mail) for the User-Agent header. The bot sends `CU-Summary-Bot/<version> (<wiki.contact>)`, as required by the [Wikimedia User-Agent policy](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy). The version comes from the assembly: the release number in releases, `0.0.0-dev` in local builds.
 
 All properties are required: if one is missing, the bot stops with the error `Missing Configuration: <key>`.
 

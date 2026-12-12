@@ -25,6 +25,13 @@ class Program
         Console.WriteLine("Logged in as " + login.Attributes["lgusername"]?.Value);
         return client;
     }
+    static string AppVersion() //Version aus der Assembly; das SDK hängt "+<Commit>" an, das gehört nicht in den User-Agent
+    {
+        var info = (System.Reflection.AssemblyInformationalVersionAttribute)Attribute.GetCustomAttribute(System.Reflection.Assembly.GetExecutingAssembly(),
+            typeof(System.Reflection.AssemblyInformationalVersionAttribute));
+        var version = info?.InformationalVersion ?? System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString();
+        return version.Split('+')[0];
+    }
     static void save(string title, string text)
     {
         var doc = new XmlDocument(); doc.LoadXml(site.GetStringAsync("/w/api.php?action=query&format=xml&meta=tokens&type=csrf").Result);
@@ -45,12 +52,13 @@ class Program
     }
     static void Main()
     {
-        Console.WriteLine("=== CU Statistics Bot ===");
+        Console.WriteLine("=== CU Statistics Bot " + AppVersion() + " ===");
         var properties = LoadProperties("application.properties");
         url = GetRequiredProperty(properties, "wiki.url");
         username = GetRequiredProperty(properties, "wiki.username");
         password = GetRequiredProperty(properties, "wiki.password");
-        ua = GetRequiredProperty(properties, "wiki.useragent");
+        ua = "CU-Summary-Bot/" + AppVersion() + " (" + GetRequiredProperty(properties, "wiki.contact") + ")";
+        Console.WriteLine("User-Agent: " + ua);
         site = login();
         CUpage = GetRequiredProperty(properties, "wiki.targetPageCU");
         OSpage = GetRequiredProperty(properties, "wiki.targetPageOS");
@@ -68,7 +76,7 @@ class Program
         CountCheckuserLog(query, stats);
         foreach (var s in stats)
             CUresult += s.Key + "=" + s.Value + "|";
-        CUresult += "-->\n";
+        CUresult = CUresult.TrimEnd('|') + "-->\n";
     }
     static void CUtotal()
     {
@@ -80,7 +88,7 @@ class Program
         CUresult += "<!--total:";
         foreach (var s in stats)
             CUresult += s.Key + "=" + s.Value + "|";
-        CUresult += "-->\n";
+        CUresult = CUresult.TrimEnd('|') + "-->\n";
     }
     static void OShalfyear()
     {
@@ -109,7 +117,7 @@ class Program
         }
         foreach (var s in stats)
             OSresult += s.Key + "=" + s.Value + "|";
-        OSresult += "-->\n";
+        OSresult = OSresult.TrimEnd('|') + "-->\n";
     }
     static void OStotal()
     {
@@ -136,7 +144,7 @@ class Program
         OSresult += "<!--total:";
         foreach (var s in stats)
             OSresult += s.Key + "=" + s.Value + "|";
-        OSresult += "-->\n";
+        OSresult = OSresult.TrimEnd('|') + "-->\n";
     }
     static void CUyearly()
     {

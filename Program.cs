@@ -32,6 +32,7 @@ class Program
         if (token == null || token == "+\\") //"+\" ist der Token für nicht angemeldete Benutzer – niemals als IP speichern
             throw new InvalidOperationException("Not logged in, refusing to save " + title);
         var result = site.PostAsync("/w/api.php", new MultipartFormDataContent { { new StringContent("edit"), "action" }, { new StringContent(title), "title" }, { new StringContent(text), "text" },
+            { new StringContent("Обновление статистики"), "summary" }, { new StringContent("1"), "bot" }, { new StringContent("1"), "minor" },
             { new StringContent("user"), "assert" }, { new StringContent("xml"), "format" }, { new StringContent(token), "token" } }).Result;
         result.EnsureSuccessStatusCode(); doc.LoadXml(result.Content.ReadAsStringAsync().Result);
         var error = doc.SelectSingleNode("//error");
@@ -44,6 +45,7 @@ class Program
     }
     static void Main()
     {
+        Console.WriteLine("=== CU Statistics Bot ===");
         var properties = LoadProperties("application.properties");
         url = GetRequiredProperty(properties, "wiki.url");
         username = GetRequiredProperty(properties, "wiki.username");
@@ -73,6 +75,7 @@ class Program
         var stats = new Dictionary<string, int>();
         foreach (var cu in culist.Split('|'))
             stats.Add(cu, 0);
+        Console.WriteLine("Counting complete checkuser log...");
         CountCheckuserLog("/w/api.php?action=query&format=xml&list=checkuserlog&cullimit=max", stats);
         CUresult += "<!--total:";
         foreach (var s in stats)
@@ -90,18 +93,18 @@ class Program
         while (cont != null) {
             string apiout = cont == "" ? site.GetStringAsync(query).Result : site.GetStringAsync(query + "&lecontinue=" + Uri.EscapeDataString(cont)).Result;
             string nextCont = null;
-            var r = new XmlTextReader(new StringReader(apiout));
-            while (r.Read()) {
-                if (r.NodeType == XmlNodeType.Element) {
-                    if (r.Name == "continue")
-                        nextCont = r.GetAttribute("lecontinue");
-                    else if (r.Name == "item") {
-                        string os = r.GetAttribute("user"); 
-                        if (os != null && stats.ContainsKey(os))
-                            stats[os]++;
+            using (var r = new XmlTextReader(new StringReader(apiout)))
+                while (r.Read()) {
+                    if (r.NodeType == XmlNodeType.Element) {
+                        if (r.Name == "continue")
+                            nextCont = r.GetAttribute("lecontinue");
+                        else if (r.Name == "item") {
+                            string os = r.GetAttribute("user");
+                            if (os != null && stats.ContainsKey(os))
+                                stats[os]++;
+                        }
                     }
                 }
-            }
             cont = nextCont;
         }
         foreach (var s in stats)
@@ -116,18 +119,18 @@ class Program
         string cont = ""; var query = "/w/api.php?action=query&format=xml&list=logevents&leprop=user&letype=suppress&lelimit=max";
         while (cont != null) {
             string apiout = cont == "" ? site.GetStringAsync(query).Result : site.GetStringAsync(query + "&lecontinue=" + Uri.EscapeDataString(cont)).Result; string nextCont = null;
-            var r = new XmlTextReader(new StringReader(apiout));
-            while (r.Read()) {
-                if (r.NodeType == XmlNodeType.Element) {
-                    if (r.Name == "continue")
-                        nextCont = r.GetAttribute("lecontinue");
-                    else if (r.Name == "item") {
-                        string os = r.GetAttribute("user");
-                        if (os != null && stats.ContainsKey(os))
-                            stats[os]++;
+            using (var r = new XmlTextReader(new StringReader(apiout)))
+                while (r.Read()) {
+                    if (r.NodeType == XmlNodeType.Element) {
+                        if (r.Name == "continue")
+                            nextCont = r.GetAttribute("lecontinue");
+                        else if (r.Name == "item") {
+                            string os = r.GetAttribute("user");
+                            if (os != null && stats.ContainsKey(os))
+                                stats[os]++;
+                        }
                     }
                 }
-            }
             cont = nextCont;
         }
         OSresult += "<!--total:";
@@ -150,22 +153,23 @@ class Program
 
         for (int year = CUstart; year <= now.Year; year++)
         {
+            Console.WriteLine("Downloading year: " + year + " from " + now.Year);
             string cont = "", query = "/w/api.php?action=query&format=xml&list=checkuserlog&cullimit=max&culto=" + year + "-01-01T00:00:00&culfrom=" + (year + 1) + "-01-01T00:00:00";
             while (cont != null)
             {
                 string url = cont == "" ? query : query + "&culcontinue=" + Uri.EscapeDataString(cont); string apiout = site.GetStringAsync(url).Result; string nextCont = null;
-                var r = new XmlTextReader(new StringReader(apiout));
-                while (r.Read()) {
-                    if (r.NodeType == XmlNodeType.Element) {
-                        if (r.Name == "continue")
-                            nextCont = r.GetAttribute("culcontinue");
-                        else if (r.Name == "entry") {
-                            string cu = r.GetAttribute("checkuser");
-                            if (cu != null && data.ContainsKey(cu))
-                                data[cu][year]++;
+                using (var r = new XmlTextReader(new StringReader(apiout)))
+                    while (r.Read()) {
+                        if (r.NodeType == XmlNodeType.Element) {
+                            if (r.Name == "continue")
+                                nextCont = r.GetAttribute("culcontinue");
+                            else if (r.Name == "entry") {
+                                string cu = r.GetAttribute("checkuser");
+                                if (cu != null && data.ContainsKey(cu))
+                                    data[cu][year]++;
+                            }
                         }
                     }
-                }
                 cont = nextCont;
             }
         }
@@ -189,21 +193,22 @@ class Program
             data.Add(os, yeardata);
         }
         for (int year = OSstart; year <= now.Year; year++) {
+            Console.WriteLine("Downloading year: " + year + " from " + now.Year);
             string cont = "", query = "/w/api.php?action=query&format=xml&list=logevents&leprop=user&letype=suppress&lestart=" + (year + 1) + "-01-01T00:00:00&leend=" + year + "-01-01T00:00:00&lelimit=max";
             while (cont != null) {
                 string url = cont == "" ? query : query + "&lecontinue=" + Uri.EscapeDataString(cont); string apiout = site.GetStringAsync(url).Result; string nextCont = null;
-                var r = new XmlTextReader(new StringReader(apiout));
-                while (r.Read()) {
-                    if (r.NodeType == XmlNodeType.Element) {
-                        if (r.Name == "continue")
-                            nextCont = r.GetAttribute("lecontinue");
-                        else if (r.Name == "item") {
-                            string os = r.GetAttribute("user");
-                            if (os != null && data.ContainsKey(os))
-                                data[os][year]++;
+                using (var r = new XmlTextReader(new StringReader(apiout)))
+                    while (r.Read()) {
+                        if (r.NodeType == XmlNodeType.Element) {
+                            if (r.Name == "continue")
+                                nextCont = r.GetAttribute("lecontinue");
+                            else if (r.Name == "item") {
+                                string os = r.GetAttribute("user");
+                                if (os != null && data.ContainsKey(os))
+                                    data[os][year]++;
+                            }
                         }
                     }
-                }
                 cont = nextCont;
             }
         }
@@ -234,6 +239,7 @@ class Program
                     }
                 }
             requests++;
+            Console.WriteLine("Checkuser log: request " + requests + ", " + entries + " entries so far, next: " + (nextCont ?? "done"));
             if (nextCont != null && nextCont == cont)
                 throw new InvalidOperationException("API returned the same culcontinue twice: " + cont);
             cont = nextCont;

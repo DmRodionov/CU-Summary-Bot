@@ -10,22 +10,28 @@
 
 ### Что делает бот
 
-При каждом запуске бот последовательно собирает и публикует следующие данные:
-- суммарное количество записей в журнале проверок для каждого чекъюзера по годам с 2006 года. Результат публикуется на `wiki.targetPage`
-- суммарное количество записей в журнале проверок для каждого чекъюзера за последние 6 месяцев. Результат публикуется на `wiki.targetPageMonthly`
-- суммарное количество записей в журнале проверок для каждого чекъюзера с 2006 года. Результат публикуется на `wiki.targetPageTotal`
-- суммарное количество записей в журнале скрытий для каждого ревизора по годам с 2008 года. Результат публикуется на `wiki.targetPageOS`
-- суммарное количество записей в журнале скрытий для каждого ревизора за последние 6 месяцев. Результат публикуется на `wiki.targetPageOSMonthly`
-- суммарное количество записей в журнале скрытий для каждого ревизора с 2008 года. Результат публикуется на `wiki.targetPageOSTotal`
+При каждом запуске бот входит в Википедию через API и обновляет две страницы.
 
-Списки чекъюзеров и ревизоров для годовых и общих таблиц заданы в `Program.cs` (поля `culist` и `oslist`). Порядок в списке определяет порядок строк в таблице. При избрании нового чекъюзера или ревизора его имя нужно добавить туда вручную.
+**`wiki.targetPageCU`** (чекъюзеры):
+- в скрытом комментарии `<!--halfyear:Имя=N|…-->` — количество записей в журнале проверок за последние 6 полных месяцев для каждого текущего участника группы `checkuser`
+- в скрытом комментарии `<!--total:Имя=N|…-->` — общее количество записей в журнале проверок с 2006 года для каждого чекъюзера из `culist`
+- видимая таблица с количеством записей в журнале проверок для каждого чекъюзера из `culist` по годам с 2006 года
+
+**`wiki.targetPageOS`** (ревизоры):
+- в скрытом комментарии `<!--halfyear:Имя=N|…-->` — количество записей в журнале скрытий за последние 6 полных месяцев для каждого текущего участника группы `suppress`
+- в скрытом комментарии `<!--total:Имя=N|…-->` — общее количество записей в журнале скрытий с 2008 года для каждого ревизора из `oslist`
+- видимая таблица с количеством записей в журнале скрытий для каждого ревизора из `oslist` по годам с 2008 года
+
+Списки чекъюзеров и ревизоров для годовых и общих данных заданы в `Program.cs` (поля `culist` и `oslist`). Порядок в списке определяет порядок строк в таблице. При избрании нового чекъюзера или ревизора его имя нужно добавить туда вручную.
+
+Если вход не удался или сохранение страницы вернуло ошибку, бот завершается с исключением. Без успешного входа бот ничего не сохраняет (правки отправляются с `assert=user`), поэтому анонимная правка с IP-адреса исключена.
 
 ### Требования
 
 - Windows с .NET Framework 4.8
 - Visual Studio 2022 или .NET SDK / MSBuild для сборки
 - Учётная запись в Русской Википедии с правами просмотра журнала проверок (`checkuser-log`) и журнала скрытий (`suppressionlog`), а также правом редактирования
-- Рекомендуется [пароль бота](https://ru.wikipedia.org/wiki/Special:BotPasswords) только с необходимыми правами вместо основного пароля
+- [Пароль бота](https://ru.wikipedia.org/wiki/Special:BotPasswords) только с необходимыми правами (вход через `action=login` работает только с паролем бота)
 
 ### Настройка
 
@@ -33,16 +39,16 @@
 2. Укажите в нём необходимые данные:
 
 ```properties
-wiki.url=https://ru.wikipedia.org
+wiki.url=ru.wikipedia.org
 wiki.username=ИмяУчастника@ИмяБота
 wiki.password=пароль-бота
-wiki.targetPage=ВП:Проверка участников/Активность/Статистика
-wiki.targetPageMonthly=u:BotDR/CU stats
+wiki.useragent=CU-Summary-Bot/0.2 (https://ru.wikipedia.org/wiki/User:ИмяУчастника)
+wiki.targetPageCU=ВП:Проверка участников/Активность/Статистика
 wiki.targetPageOS=ВП:Ревизоры/Статистика
-wiki.targetPageOSMonthly=u:BotDR/OS stats
-wiki.targetPageTotal=u:BotDR/CU total
-wiki.targetPageOSTotal=u:BotDR/OS total
 ```
+
+- `wiki.url` — имя хоста вики; префикс `https://` необязателен.
+- `wiki.useragent` — заголовок User-Agent. По [правилам Викимедиа](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy) он должен содержать название инструмента и контакт (страницу участника или e-mail).
 
 Все параметры обязательны: если какой-то отсутствует, бот завершится с ошибкой `Missing Configuration: <ключ>`.
 
@@ -58,15 +64,11 @@ cd bin\Release\net48
 
 Бот читает `application.properties` из текущего рабочего каталога.
 
-Полный проход по журналам (`CUtotal`, `OStotal`, годовые таблицы) может занять несколько минут.
+Полный проход по журналам (общие и годовые данные) может занять несколько минут.
 
 ### Релизы
 
 Workflow `.github/workflows/release.yml` запускается вручную (Actions → *Build Release* → выбрать `patch` / `minor` / `major`). Он собирает проект, создаёт тег `vX.Y.Z` и публикует GitHub Release с ZIP-архивом.
-
-### Лицензия
-
-Библиотека DotNetWikiBot © Iaroslav Vassiliev распространяется на условиях GNU GPL 2.0.
 
 ---
 
@@ -76,22 +78,28 @@ A bot for the Russian-language Wikipedia that collects activity statistics of **
 
 ### What the bot does
 
-On every run the bot collects and publishes the following data, in this order:
-- total number of CheckUser log entries for each CheckUser per year since 2006. The result is published on `wiki.targetPage`
-- total number of CheckUser log entries for each CheckUser over the last 6 months. The result is published on `wiki.targetPageMonthly`
-- total number of CheckUser log entries for each CheckUser since 2006. The result is published on `wiki.targetPageTotal`
-- total number of suppression log entries for each Oversighter per year since 2008. The result is published on `wiki.targetPageOS`
-- total number of suppression log entries for each Oversighter over the last 6 months. The result is published on `wiki.targetPageOSMonthly`
-- total number of suppression log entries for each Oversighter since 2008. The result is published on `wiki.targetPageOSTotal`
+On every run the bot logs in through the API and updates two pages.
 
-The lists of CheckUsers and Oversighters for the yearly and total tables are defined in `Program.cs` (fields `culist` and `oslist`). The order in the list defines the row order in the table. When a new CheckUser or Oversighter is elected, their name has to be added there manually.
+**`wiki.targetPageCU`** (CheckUsers):
+- in the hidden comment `<!--halfyear:Name=N|…-->`: number of CheckUser log entries over the last 6 full months for each current member of the `checkuser` group
+- in the hidden comment `<!--total:Name=N|…-->`: total number of CheckUser log entries since 2006 for each CheckUser in `culist`
+- a visible table with the number of CheckUser log entries per year since 2006 for each CheckUser in `culist`
+
+**`wiki.targetPageOS`** (Oversighters):
+- in the hidden comment `<!--halfyear:Name=N|…-->`: number of suppression log entries over the last 6 full months for each current member of the `suppress` group
+- in the hidden comment `<!--total:Name=N|…-->`: total number of suppression log entries since 2008 for each Oversighter in `oslist`
+- a visible table with the number of suppression log entries per year since 2008 for each Oversighter in `oslist`
+
+The lists of CheckUsers and Oversighters for the yearly and total data are defined in `Program.cs` (fields `culist` and `oslist`). The order in the list defines the row order in the table. When a new CheckUser or Oversighter is elected, their name has to be added there manually.
+
+If the login fails or saving a page returns an error, the bot stops with an exception. Without a successful login the bot saves nothing (edits are sent with `assert=user`), so it never edits anonymously from an IP address.
 
 ### Requirements
 
 - Windows with .NET Framework 4.8
 - Visual Studio 2022 or the .NET SDK / MSBuild to build
 - An account on the Russian Wikipedia with the rights to view the CheckUser log (`checkuser-log`) and the suppression log (`suppressionlog`), plus edit rights
-- A [bot password](https://ru.wikipedia.org/wiki/Special:BotPasswords) with only the required rights is recommended instead of the main password
+- A [bot password](https://ru.wikipedia.org/wiki/Special:BotPasswords) with only the required rights (logging in via `action=login` only works with a bot password)
 
 ### Configuration
 
@@ -99,16 +107,16 @@ The lists of CheckUsers and Oversighters for the yearly and total tables are def
 2. Fill in the required values:
 
 ```properties
-wiki.url=https://ru.wikipedia.org
+wiki.url=ru.wikipedia.org
 wiki.username=UserName@BotName
 wiki.password=bot-password
-wiki.targetPage=ВП:Проверка участников/Активность/Статистика
-wiki.targetPageMonthly=u:BotDR/CU stats
+wiki.useragent=CU-Summary-Bot/0.2 (https://ru.wikipedia.org/wiki/User:UserName)
+wiki.targetPageCU=ВП:Проверка участников/Активность/Статистика
 wiki.targetPageOS=ВП:Ревизоры/Статистика
-wiki.targetPageOSMonthly=u:BotDR/OS stats
-wiki.targetPageTotal=u:BotDR/CU total
-wiki.targetPageOSTotal=u:BotDR/OS total
 ```
+
+- `wiki.url`: host name of the wiki; the `https://` prefix is optional.
+- `wiki.useragent`: the User-Agent header. The [Wikimedia User-Agent policy](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy) requires a tool name and contact information (user page or e-mail).
 
 All properties are required: if one is missing, the bot stops with the error `Missing Configuration: <key>`.
 
@@ -124,12 +132,8 @@ cd bin\Release\net48
 
 The bot reads `application.properties` from the current working directory.
 
-A full pass over the logs (`CUtotal`, `OStotal`, the yearly tables) can take several minutes.
+A full pass over the logs (total and yearly data) can take several minutes.
 
 ### Releases
 
 The workflow `.github/workflows/release.yml` is started manually (Actions → *Build Release* → choose `patch` / `minor` / `major`). It builds the project, creates a `vX.Y.Z` tag and publishes a GitHub Release with a ZIP archive.
-
-### License
-
-The DotNetWikiBot library © Iaroslav Vassiliev is distributed under the GNU GPL 2.0.

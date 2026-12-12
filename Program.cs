@@ -12,17 +12,35 @@ class Program
     static string oslist = "Александр Сигачёв|Kv75|Blacklake|Levg|Vladimir Solovjev|Altes|DR|Alexei Kopylov|Tatewaki|Q-bit array|Ле Лой";
     static HttpClient login()
     {
-        var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = true, UseCookies = true, CookieContainer = new CookieContainer() }); client.DefaultRequestHeaders.Add("User-Agent", ua);
-        var result = client.GetAsync("https://" + url + "/w/api.php?action=query&meta=tokens&type=login&format=xml").Result; var doc = new XmlDocument(); doc.LoadXml(result.Content
-            .ReadAsStringAsync().Result); var logintoken = doc.SelectSingleNode("//tokens/@logintoken").Value; result = client.PostAsync("https://" + url + "/w/api.php", new
-                FormUrlEncodedContent(new Dictionary<string, string> { { "action", "login" }, { "lgname", username }, { "lgpassword", password }, { "lgtoken", logintoken }, { "format", "xml" } })).Result; return client;
+        var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = true, UseCookies = true, CookieContainer = new CookieContainer() });
+        client.BaseAddress = new Uri(url.Contains("://") ? url : "https://" + url); client.DefaultRequestHeaders.Add("User-Agent", ua);
+        var doc = new XmlDocument(); doc.LoadXml(client.GetStringAsync("/w/api.php?action=query&meta=tokens&type=login&format=xml").Result);
+        var logintoken = doc.SelectSingleNode("//tokens/@logintoken").Value;
+        var result = client.PostAsync("/w/api.php", new FormUrlEncodedContent(new Dictionary<string, string> { { "action", "login" }, { "lgname", username }, { "lgpassword", password },
+            { "lgtoken", logintoken }, { "format", "xml" } })).Result;
+        result.EnsureSuccessStatusCode(); doc.LoadXml(result.Content.ReadAsStringAsync().Result);
+        var login = doc.SelectSingleNode("//login");
+        if (login?.Attributes["result"]?.Value != "Success")
+            throw new InvalidOperationException("Login failed: " + (login?.Attributes["reason"]?.Value ?? login?.Attributes["result"]?.Value ?? doc.OuterXml));
+        Console.WriteLine("Logged in as " + login.Attributes["lgusername"]?.Value);
+        return client;
     }
     static void save(string title, string text)
     {
-        var doc = new XmlDocument(); var result = site.GetAsync("https://" + url + "/w/api.php?action=query&format=xml&meta=tokens&type=csrf").Result; if (!result.IsSuccessStatusCode) return;
-        doc.LoadXml(result.Content.ReadAsStringAsync().Result); var token = doc.SelectSingleNode("//tokens/@csrftoken").Value; result = site.PostAsync("https://" + url + "/w/api.php",
-            new MultipartFormDataContent { { new StringContent("edit"), "action" }, { new StringContent(title), "title" }, { new StringContent(text), "text" }, { new StringContent("xml"), "format" },
-                { new StringContent(token), "token" } }).Result;
+        var doc = new XmlDocument(); doc.LoadXml(site.GetStringAsync("/w/api.php?action=query&format=xml&meta=tokens&type=csrf").Result);
+        var token = doc.SelectSingleNode("//tokens/@csrftoken")?.Value;
+        if (token == null || token == "+\\") //"+\" ist der Token für nicht angemeldete Benutzer – niemals als IP speichern
+            throw new InvalidOperationException("Not logged in, refusing to save " + title);
+        var result = site.PostAsync("/w/api.php", new MultipartFormDataContent { { new StringContent("edit"), "action" }, { new StringContent(title), "title" }, { new StringContent(text), "text" },
+            { new StringContent("user"), "assert" }, { new StringContent("xml"), "format" }, { new StringContent(token), "token" } }).Result;
+        result.EnsureSuccessStatusCode(); doc.LoadXml(result.Content.ReadAsStringAsync().Result);
+        var error = doc.SelectSingleNode("//error");
+        if (error != null)
+            throw new InvalidOperationException("Saving " + title + " failed: " + error.Attributes["code"]?.Value + " – " + error.Attributes["info"]?.Value);
+        var edit = doc.SelectSingleNode("//edit");
+        if (edit?.Attributes["result"]?.Value != "Success")
+            throw new InvalidOperationException("Saving " + title + " failed: " + doc.OuterXml);
+        Console.WriteLine("Saved " + title + (edit.Attributes["nochange"] != null ? " (no change)" : ""));
     }
     static void Main()
     {
